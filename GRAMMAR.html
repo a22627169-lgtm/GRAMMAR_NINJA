@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grammar Ninja Ultimate v2</title>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:#0b0b0b;color:#fff;text-align:center}
+.screen{display:none;padding:20px}
+.active{display:block}
+button{padding:10px 20px;margin:10px;font-size:16px;cursor:pointer;border:none;border-radius:8px}
+#game{max-width:800px;margin:auto}
+.question{font-size:20px;margin:20px 0}
+
+/* BRILLIANT BLUE OPTIONS */
+.option{
+display:block;
+background:#0066ff;
+color:white;
+margin:10px auto;
+padding:12px;
+border-radius:10px;
+width:80%;
+font-weight:bold;
+transition:0.2s;
+}
+.option:hover{background:#3399ff;transform:scale(1.02)}
+
+.hearts{color:red;font-size:22px}
+.level{color:#00ffcc;font-weight:bold}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js">
+function winEffects(){
+    if(window.confetti){
+        confetti({particleCount:150, spread:80, origin:{y:0.6}});
+        setTimeout(()=>confetti({particleCount:100, spread:120}),300);
+    }
+    winSound();
+}
+
+function loseEffects(){
+    bombSound();
+}
+
+function winSound(){
+    if(!audioCtx) initAudio();
+    let now = audioCtx.currentTime;
+    let freqs = [523, 659, 784, 1046];
+    freqs.forEach((f,i)=>{
+        let osc = audioCtx.createOscillator();
+        osc.connect(audioCtx.destination);
+        osc.frequency.value = f;
+        osc.start(now + i*0.1);
+        osc.stop(now + i*0.1 + 0.2);
+    });
+}
+
+function bombSound(){
+    if(!audioCtx) initAudio();
+    let now = audioCtx.currentTime;
+    for(let i=0;i<6;i++){
+        let osc = audioCtx.createOscillator();
+        let gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.frequency.value = 120 - i*10;
+        gain.gain.value = 0.5;
+        osc.start(now + i*0.05);
+        osc.stop(now + i*0.05 + 0.2);
+    }
+}
+
+</script>
+</head>
+<body>
+
+<div id="intro" class="screen active">
+<h1>Grammar Ninja Ultimate</h1>
+<p>Defeat grammar bosses!</p>
+<button onclick="startGame()">Start Game</button>
+</div>
+
+<div id="game" class="screen">
+<div class="hearts" id="hearts"></div>
+<div class="level" id="level"></div>
+<div class="question" id="question"></div>
+<div id="options"></div>
+</div>
+
+<div id="end" class="screen">
+<h1 id="endText"></h1>
+<button onclick="location.reload()">Restart</button>
+</div>
+
+<script>
+const questions = [
+{q:"She ___ going to school.",a:["is","are","am","be"],c:0,d:"easy"},
+{q:"Past tense of go?",a:["goed","went","gone","goes"],c:1,d:"easy"},
+{q:"Plural of child?",a:["childs","children","childes","child"],c:1,d:"easy"},
+{q:"He ___ a book yesterday.",a:["reads","read","reading","red"],c:1,d:"medium"},
+{q:"Blue is a ___",a:["noun","verb","adjective","adverb"],c:2,d:"medium"},
+{q:"Correct spelling?",a:["definately","definitely","definetly","definatly"],c:1,d:"medium"},
+{q:"They ___ playing.",a:["is","are","am","be"],c:1,d:"medium"},
+{q:"Past of eat?",a:["ate","eated","eatened","eat"],c:0,d:"medium"},
+{q:"___ apple",a:["a","an","the","no"],c:1,d:"medium"},
+{q:"Synonym of big?",a:["small","tiny","large","thin"],c:2,d:"medium"},
+{q:"She has ___ book.",a:["a","an","the","no"],c:0,d:"hard"},
+{q:"I ___ finished it.",a:["has","have","had","having"],c:1,d:"hard"},
+{q:"Verb in sentence: He runs fast",a:["he","runs","fast","none"],c:1,d:"hard"},
+{q:"Past of see?",a:["seen","saw","seed","seeed"],c:1,d:"hard"},
+{q:"Correct sentence?",a:["He go school","He goes to school","He going school","He gone school"],c:1,d:"hard"},
+{q:"Boss: They ___ here",a:["is","are","am","be"],c:1,d:"boss"},
+{q:"Past perfect of go?",a:["had gone","have went","has going","had go"],c:0,d:"boss"},
+{q:"Identify noun",a:["quickly","run","happiness","blue"],c:2,d:"boss"},
+{q:"Correct form",a:["She don't like it","She doesn't like it","She not like it","She didn't likes it"],c:1,d:"boss"},
+{q:"Final Boss: Choose correct sentence",a:["I has finished","I have finished","I finishing","I finisheds"],c:1,d:"boss"}
+];
+
+let index=0;
+let lives=5;
+let audioCtx;
+
+function initAudio(){
+audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+
+function beep(freq, time){
+if(!audioCtx) return;
+let osc = audioCtx.createOscillator();
+osc.connect(audioCtx.destination);
+osc.frequency.value = freq;
+osc.start();
+osc.stop(audioCtx.currentTime + time);
+}
+
+function startGame(){
+initAudio();
+document.getElementById("intro").classList.remove("active");
+document.getElementById("game").classList.add("active");
+showQ();
+}
+
+function updateHearts(){
+document.getElementById("hearts").innerHTML="❤️".repeat(lives);
+}
+
+function showQ(){
+if(index>=questions.length){
+endGame(true);
+return;
+}
+let q=questions[index];
+document.getElementById("question").innerText=q.q;
+document.getElementById("level").innerText="Level: "+q.d.toUpperCase();
+
+updateHearts();
+
+let optDiv=document.getElementById("options");
+optDiv.innerHTML="";
+
+q.a.forEach((opt,i)=>{
+let btn=document.createElement("button");
+btn.className="option";
+btn.innerText=opt;
+btn.onclick=()=>check(i);
+optDiv.appendChild(btn);
+});
+}
+
+function check(i){
+let q=questions[index];
+
+if(i===q.c){
+beep(600,0.12);
+index++;
+showQ();
+}else{
+beep(150,0.25); // WRONG SOUND FIXED
+lives--;
+updateHearts();
+if(lives<=0){
+endGame(false);
+}else{
+index++;
+showQ();
+}
+}
+}
+
+function endGame(win){
+    if(win){ winEffects(); } else { loseEffects(); }
+document.getElementById("game").classList.remove("active");
+document.getElementById("end").classList.add("active");
+document.getElementById("endText").innerText=win?"YOU WIN - NINJA MASTER!":"GAME OVER!";
+}
+
+function winEffects(){
+    if(window.confetti){
+        confetti({particleCount:150, spread:80, origin:{y:0.6}});
+        setTimeout(()=>confetti({particleCount:100, spread:120}),300);
+    }
+    winSound();
+}
+
+function loseEffects(){
+    bombSound();
+}
+
+function winSound(){
+    if(!audioCtx) initAudio();
+    let now = audioCtx.currentTime;
+    let freqs = [523, 659, 784, 1046];
+    freqs.forEach((f,i)=>{
+        let osc = audioCtx.createOscillator();
+        osc.connect(audioCtx.destination);
+        osc.frequency.value = f;
+        osc.start(now + i*0.1);
+        osc.stop(now + i*0.1 + 0.2);
+    });
+}
+
+function bombSound(){
+    if(!audioCtx) initAudio();
+    let now = audioCtx.currentTime;
+    for(let i=0;i<6;i++){
+        let osc = audioCtx.createOscillator();
+        let gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.frequency.value = 120 - i*10;
+        gain.gain.value = 0.5;
+        osc.start(now + i*0.05);
+        osc.stop(now + i*0.05 + 0.2);
+    }
+}
+
+</script>
+
+</body>
+</html>
